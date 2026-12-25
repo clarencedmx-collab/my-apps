@@ -15,10 +15,10 @@ const o=document.getElementById('o'),W=n=>new Promise(r=>setTimeout(r,n)),out=[]
 const mk=(v,cb)=>{const x=document.createElement('div'),d=document.createElement('div');x.append(d);b.append(x);const p=new YT.Player(d,{width:200,height:200,...(v.id?{videoId:v.id}:{}),playerVars:v.list?{listType:'playlist',list:v.list,origin:location.origin}:{origin:location.origin},events:cb});return{p,end(){try{p.destroy()}catch{}x.remove()}}};
 async function list(l){let e='';const m=mk({list:l},{onError:x=>e=x.data});let r=[];for(let i=0;i<25;i++){await W(400);let g;try{g=m.p.getPlaylist&&m.p.getPlaylist()}catch(x){e='T'+x}if(g&&g.length){r=g.slice();break}}m.end();return[r,e]}
 async function title(i){try{const r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+i));if(!r.ok)return'HTTP'+r.status;const d=await r.json();return d.title.slice(0,46)+' ~'+d.author_name.slice(0,18)}catch{return'?'}}
-async function plays(i){let s='slow';const m=mk({id:i},{onReady:x=>{x.target.mute();x.target.playVideo()},onStateChange:x=>{if(x.data===1)s='OK'},onError:x=>s='E'+x.data});for(let k=0;k<30&&s==='slow';k++)await W(300);m.end();return s}
+async function plays(i){await W(1500);let s='slow';const m=mk({id:i},{onReady:x=>{x.target.mute();x.target.playVideo()},onStateChange:x=>{if(x.data===1)s='OK'},onError:x=>s='E'+x.data});for(let k=0;k<30&&s==='slow';k++)await W(300);m.end();return s}
 async function run(jobs,n){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<jobs.length)try{await jobs[i++]()}catch(e){put('ERR '+e)}}))}
-window.onYouTubeIframeAPIReady=async()=>{const only=new URLSearchParams(location.search).get('g');const J=[];
-for(const g in G)if(!only||only.includes(g))for(const l of G[g])J.push(async()=>{const[r,e]=await list(l);const n=r.length,pick=[...new Set([0,.2,.4,.6,.8].map(f=>r[Math.floor(f*n)]))].filter(Boolean);let t=[];for(const i of pick)t.push(await plays(i)+' '+await title(i));put(g+' '+l+' n='+n+' '+e+'\n   '+t.join('\n   '))});
+window.onYouTubeIframeAPIReady=async()=>{const only=new URLSearchParams(location.search).get('g');const J=[],Q=new URLSearchParams(location.search);if(Q.get('v')||Q.get('l')){for(const k in G)delete G[k];V.length=0;V.push(...(Q.get('v')||'').split(',').filter(Boolean));G.x=(Q.get('l')||'').split(',').filter(Boolean)}
+for(const g in G)if(!only||only.includes(g))for(const l of G[g])J.push(async()=>{const[r,e]=await list(l);const n=r.length,pick=[...new Set([0,.33,.7].map(f=>r[Math.floor(f*n)]))].filter(Boolean);let t=[];for(const i of pick)t.push(await plays(i)+' '+await title(i));put(g+' '+l+' n='+n+' '+e+'\n   '+t.join('\n   '))});
 if(!only||only.includes('single'))for(const v of V)J.push(async()=>put('single '+v+' '+await plays(v)+' '+await title(v)));
-await run(J,4);put('FINISHED')};
+await run(J,1);put('FINISHED')};
 </script>
