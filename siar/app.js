@@ -70,7 +70,7 @@ async function radio(path) {
   if (!servers) { try { servers = [...new Set((await (await get('https://all.api.radio-browser.info/json/servers', 6000)).json()).map(s => 'https://' + s.name))] } catch {} if (!servers || !servers.length) servers = ['https://de1.api.radio-browser.info', 'https://fi1.api.radio-browser.info']; servers.sort(() => Math.random() - .5) }
   let err; for (const s of [...servers]) try { return await (await get(s + path, 12000)).json() } catch (e) { err = e; servers.push(servers.shift()) } throw err;
 }
-const station = s => ({ k: 'radio', id: 'r:' + s.stationuuid, u: s.stationuuid, url: s.url_resolved || s.url, hls: !!s.hls, n: s.name.trim() || 'Unnamed station', img: s.favicon, sub: [names(s.countrycode || '') || s.country, (s.tags || '').split(',').filter(Boolean).slice(0, 2).join(', '), s.bitrate ? s.bitrate + ' kbps' : ''].filter(Boolean).join(', ') });
+const station = s => ({ k: 'radio', id: 'r:' + s.stationuuid, u: s.stationuuid, url: s.url_resolved || s.url, hls: !!s.hls, n: s.name.trim() || 'Unnamed station', img: s.favicon, sub: [names(s.countrycode || '') || s.country, (s.tags || '').split(',').filter(t => t && t.length > 2 && t.toLowerCase() !== (s.country || '').toLowerCase()).slice(0, 2).join(', '), s.bitrate ? s.bitrate + ' kbps' : ''].filter(Boolean).join(', ') });
 
 /* ---------- browse ---------- */
 let queue = [], shown = 0, run = 0, own = [], radioOff = 0, radioMore = false;
