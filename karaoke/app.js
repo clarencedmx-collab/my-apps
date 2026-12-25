@@ -1,11 +1,11 @@
 'use strict';
 /* Jom Karaoke: songs play in YouTube's own embedded player; titles come from YouTube's oEmbed service. */
-const $ = i => document.getElementById(i), KEY = 'jom-karaoke-2', TKEY = 'jom-karaoke-titles-1', DAY = 864e5;
+const $ = i => document.getElementById(i), KEY = 'jom-karaoke-2', TKEY = 'jom-karaoke-titles-2', DAY = 864e5;
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e };
 const icon = n => { const N = 'http://www.w3.org/2000/svg', s = document.createElementNS(N, 'svg'), u = document.createElementNS(N, 'use'); s.setAttribute('viewBox', '0 0 24 24'); u.setAttribute('href', '#i-' + n); s.append(u); return s };
 const S = { queue: [], saved: [], mine: [], lists: {}, bad: {} }; let T = {};
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); T = JSON.parse(localStorage.getItem(TKEY)) || {} } catch {}
-for (const k in S.bad) if (Date.now() - S.bad[k] > 14 * DAY) delete S.bad[k];
+S.miss ||= {}; for (const k in S.bad) if (Date.now() - S.bad[k] > 14 * DAY) delete S.bad[k];
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch {} };
 let tk; const keepT = () => { clearTimeout(tk); tk = setTimeout(() => { try { localStorage.setItem(TKEY, JSON.stringify(T)) } catch {} }, 600) };
 const themes = () => THEMES.concat(S.mine);
@@ -30,21 +30,27 @@ const slot = () => new Promise(ok => { if (busyN < 3) { busyN++; ok() } else wai
 function readList(list) {
   const c = S.lists[list]; if (c && Date.now() - c.t < 5 * DAY) return Promise.resolve(c.v);
   return reading[list] ||= (async () => {
-    await slot(); let p; const box = el('div'), d = el('div'); box.append(d); $('helper-box').append(box);
+    await slot(); let p; const box = el('div'); $('helper-box').append(box);
     try {
-      await Promise.race([yt, new Promise((_, no) => setTimeout(no, 15000))]); p = new YT.Player(d, { width: 200, height: 200, playerVars: { listType: 'playlist', list, origin: location.origin }, events: {} });
-      let last = '', same = 0, v = null;
-      for (let n = 0; n < 30; n++) { await new Promise(r => setTimeout(r, 400)); const g = p.getPlaylist && p.getPlaylist(), k = g ? g.join() : ''; if (k && k === last) { if (++same > 1) { v = g.slice(); break } } else same = 0; last = k }
+      await Promise.race([yt, new Promise((_, no) => setTimeout(no, 15000))]); let v = null;
+      for (const index of [1, 4, 9]) { /* a blocked first video hides the whole list, so start from a later one */
+        const inner = el('div'); box.replaceChildren(inner); let last = '', same = 0;
+        p = new YT.Player(inner, { width: 200, height: 200, playerVars: { listType: 'playlist', list, index, origin: location.origin }, events: {} });
+        for (let n = 0; n < 16 && !v; n++) { await new Promise(r => setTimeout(r, 400)); let g; try { g = p.getPlaylist && p.getPlaylist() } catch {} const k = g ? g.join() : ''; if (k && k === last) { if (++same > 1) v = g.slice() } else same = 0; last = k }
+        try { p.destroy() } catch {} p = null; if (v) break;
+      }
       if (v) { S.lists[list] = { t: Date.now(), v }; keep(); return v } return c ? c.v : [];
     } catch { return c ? c.v : [] } finally { try { p && p.destroy() } catch {} box.remove(); delete reading[list]; free() }
   })();
 }
 /* fetch that gives up after 8 seconds, so one stuck request cannot hold up a theme */
 const get = u => { const c = new AbortController, t = setTimeout(() => c.abort(), 8000); return fetch(u, { signal: c.signal }).then(async r => ({ ok: r.ok, status: r.status, d: await r.json().catch(() => ({})) })).finally(() => clearTimeout(t)) };
+/* 1 = karaoke, 0 = other video, -1 = karaoke copy that still has the singer's voice on it */
+const karaokeish = d => /(?<!no |without |tanpa )\b(with lead vocals?|guide vocals?|lead vocals? version)\b/i.test(d.title) ? -1 : JUNK.test(d.title + ' ' + d.author_name) ? 1 : 0;
 async function title(id) {
   if (T[id] || S.bad[id]) return; const w = 'https://www.youtube.com/watch?v=' + id;
-  try { const r = await get('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(w)); if (r.ok) { const d = r.d; T[id] = [tidy(d.title), d.author_name || '', JUNK.test(d.title + ' ' + d.author_name) || /sing king/i.test(d.author_name) ? 1 : 0]; return keepT() } if ([400, 401, 403, 404].includes(r.status)) S.bad[id] = Date.now(); return }
-  catch { try { const { d } = await get('https://noembed.com/embed?url=' + encodeURIComponent(w)); if (d.title) { T[id] = [tidy(d.title), d.author_name || '', JUNK.test(d.title + ' ' + d.author_name) || /sing king/i.test(d.author_name) ? 1 : 0]; keepT() } else if (d.error) S.bad[id] = Date.now() } catch {} }
+  try { const r = await get('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(w)); if (r.ok) { const d = r.d; T[id] = [tidy(d.title), d.author_name || '', karaokeish(d)]; return keepT() } if ([400, 401, 403, 404].includes(r.status)) S.bad[id] = Date.now(); return }
+  catch { try { const { d } = await get('https://noembed.com/embed?url=' + encodeURIComponent(w)); if (d.title) { T[id] = [tidy(d.title), d.author_name || '', karaokeish(d)]; keepT() } else if (d.error) S.bad[id] = Date.now() } catch {} }
 }
 async function pool(ids, n, f, each) { let i = 0, d = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < ids.length) { await f(ids[i++]); each && each(++d) } })) }
 const ready = {}; /* theme id -> song ids */
@@ -53,8 +59,8 @@ async function open(th, say) {
   for (const v of await Promise.all((th.lists || []).map(readList))) { if (!v.length) miss++; ids.push(...v) }
   ids = [...new Set(ids)].filter(x => !S.bad[x]); if (!ids.length) throw new Error('empty');
   await pool(ids, 10, title, n => say && say(n, ids.length)); keep();
-  const ok = ids.filter(x => !S.bad[x]), sing = ok.filter(x => !T[x] || T[x][2]); let out = th.any || sing.length < 5 ? ok : sing;
-  out.sort((a, b) => name(a).localeCompare(name(b))); if (!miss) ready[th.id] = out; return out;
+  const ok = ids.filter(x => !S.bad[x]), sing = ok.filter(x => !T[x] || T[x][2] === 1), all = ok.filter(x => !T[x] || T[x][2] >= 0); let out = th.any || sing.length < 5 ? all : sing;
+  out.sort((a, b) => name(a).localeCompare(name(b))); if (!miss || out.length > 4) ready[th.id] = out; return out;
 }
 
 /* ---------- screens ---------- */
@@ -97,15 +103,15 @@ function fav(id) { S.saved = S.saved.includes(id) ? S.saved.filter(x => x !== id
 let tt; function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, 2600) }
 
 /* ---------- singing ---------- */
-let P = null, wait = 0, fails = 0;
+let P = null, wait = 0, fails = 0, missed = [];
 async function sing(id, who, from) {
   clearInterval(wait); cur = { id, who: who || '' }; if (from && from.length) line = from.slice(); $('stage').hidden = false; document.body.classList.add('singing'); heart($('b-fav'), id); bar(); mark(); title(id).then(bar);
   try { await yt } catch { toast('YouTube did not load. Check your connection.'); return }
   if (P && P.loadVideoById) return P.loadVideoById(id); if (P) return;
   P = new YT.Player('player', { width: '100%', height: '100%', videoId: id, playerVars: { autoplay: 1, playsinline: 1, rel: 0, origin: location.origin }, events: {
     onReady: e => { if (cur && cur.id !== id) e.target.loadVideoById(cur.id); else e.target.playVideo() },
-    onStateChange: e => { if (e.data === 1) { fails = 0; clearInterval(wait); bar() } if (e.data === 0) soon() },
-    onError: () => { if (!cur) return; S.bad[cur.id] = Date.now(); keep(); for (const k in ready) ready[k] = ready[k].filter(x => x !== cur.id); const at = line.indexOf(cur.id); if (at >= 0) { line = line.filter(x => x !== cur.id); line.at0 = at } if (++fails > 6) return toast('Several songs in a row did not play. Pick another theme.'); toast('That video is not available here. Trying the next song.'); next(true) } } });
+    onStateChange: e => { if (e.data === 1) { fails = 0; missed = []; if (cur && S.miss[cur.id]) { delete S.miss[cur.id]; keep() } clearInterval(wait); bar() } if (e.data === 0) soon() },
+    onError: () => { if (!cur) return; missed.push(cur.id); S.miss[cur.id] = (S.miss[cur.id] || 0) + 1; if (S.miss[cur.id] > 1) S.bad[cur.id] = Date.now(); keep(); for (const k in ready) ready[k] = ready[k].filter(x => x !== cur.id); const at = line.indexOf(cur.id); if (at >= 0) { line = line.filter(x => x !== cur.id); line.at0 = at } if (++fails > 6) { for (const x of missed) { delete S.bad[x]; delete S.miss[x] } missed = []; keep(); return toast('Several songs in a row did not play. YouTube may be busy. Try again in a few minutes.') } toast('That video is not available here. Trying the next song.'); next(true) } } });
 }
 const upNext = () => { if (S.queue.length) return S.queue[0]; if (!line.length || !cur) return null; const i = line.indexOf(cur.id); return { id: line[i < 0 ? (line.at0 || 0) % line.length : (i + 1) % line.length], who: '' } };
 function next() { clearInterval(wait); const n = upNext(); if (!n || (cur && n.id === cur.id && !S.queue.length)) return toast('No more songs lined up. Pick one from a theme.'); if (S.queue.length) { S.queue.shift(); keep(); count(); if (tab === 'queue') { sing(n.id, n.who); return show(false) } } sing(n.id, n.who) }
