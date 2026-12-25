@@ -30,19 +30,21 @@ const slot = () => new Promise(ok => { if (busyN < 3) { busyN++; ok() } else wai
 function readList(list) {
   const c = S.lists[list]; if (c && Date.now() - c.t < 5 * DAY) return Promise.resolve(c.v);
   return reading[list] ||= (async () => {
-    await slot(); let p; const d = el('div'); $('helper-box').append(d);
+    await slot(); let p; const box = el('div'), d = el('div'); box.append(d); $('helper-box').append(box);
     try {
-      await yt; p = new YT.Player(d, { width: 200, height: 200, playerVars: { listType: 'playlist', list, origin: location.origin }, events: {} });
+      await Promise.race([yt, new Promise((_, no) => setTimeout(no, 15000))]); p = new YT.Player(d, { width: 200, height: 200, playerVars: { listType: 'playlist', list, origin: location.origin }, events: {} });
       let last = '', same = 0, v = null;
       for (let n = 0; n < 30; n++) { await new Promise(r => setTimeout(r, 400)); const g = p.getPlaylist && p.getPlaylist(), k = g ? g.join() : ''; if (k && k === last) { if (++same > 1) { v = g.slice(); break } } else same = 0; last = k }
       if (v) { S.lists[list] = { t: Date.now(), v }; keep(); return v } return c ? c.v : [];
-    } catch { return c ? c.v : [] } finally { try { p && p.destroy() } catch {} $('helper-box').replaceChildren(...[...$('helper-box').children].filter(x => x !== d)); delete reading[list]; free() }
+    } catch { return c ? c.v : [] } finally { try { p && p.destroy() } catch {} box.remove(); delete reading[list]; free() }
   })();
 }
+/* fetch that gives up after 8 seconds, so one stuck request cannot hold up a theme */
+const get = u => { const c = new AbortController, t = setTimeout(() => c.abort(), 8000); return fetch(u, { signal: c.signal }).then(async r => ({ ok: r.ok, status: r.status, d: await r.json().catch(() => ({})) })).finally(() => clearTimeout(t)) };
 async function title(id) {
   if (T[id] || S.bad[id]) return; const w = 'https://www.youtube.com/watch?v=' + id;
-  try { const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(w)); if (r.ok) { const d = await r.json(); T[id] = [tidy(d.title), d.author_name || '', JUNK.test(d.title + ' ' + d.author_name) || /sing king/i.test(d.author_name) ? 1 : 0]; return keepT() } if ([400, 401, 403, 404].includes(r.status)) S.bad[id] = Date.now(); return }
-  catch { try { const d = await (await fetch('https://noembed.com/embed?url=' + encodeURIComponent(w))).json(); if (d.title) { T[id] = [tidy(d.title), d.author_name || '', JUNK.test(d.title + ' ' + d.author_name) || /sing king/i.test(d.author_name) ? 1 : 0]; keepT() } else if (d.error) S.bad[id] = Date.now() } catch {} }
+  try { const r = await get('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(w)); if (r.ok) { const d = r.d; T[id] = [tidy(d.title), d.author_name || '', JUNK.test(d.title + ' ' + d.author_name) || /sing king/i.test(d.author_name) ? 1 : 0]; return keepT() } if ([400, 401, 403, 404].includes(r.status)) S.bad[id] = Date.now(); return }
+  catch { try { const { d } = await get('https://noembed.com/embed?url=' + encodeURIComponent(w)); if (d.title) { T[id] = [tidy(d.title), d.author_name || '', JUNK.test(d.title + ' ' + d.author_name) || /sing king/i.test(d.author_name) ? 1 : 0]; keepT() } else if (d.error) S.bad[id] = Date.now() } catch {} }
 }
 async function pool(ids, n, f, each) { let i = 0, d = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < ids.length) { await f(ids[i++]); each && each(++d) } })) }
 const ready = {}; /* theme id -> song ids */
