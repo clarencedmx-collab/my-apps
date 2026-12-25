@@ -1,5 +1,5 @@
 /* Keeps the app available offline. YouTube is never touched. */
-const V = 'karaoke-app-3', FILES = ['./', 'index.html', 'style.css', 'themes.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-180.png', 'icons/icon-512.png'];
+const V = 'karaoke-app-4', FILES = ['./', 'index.html', 'style.css', 'themes.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-180.png', 'icons/icon-512.png'];
 addEventListener('install', e => { skipWaiting(); e.waitUntil(caches.open(V).then(c => c.addAll(FILES))) });
 addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('karaoke-app-') && x !== V).map(x => caches.delete(x)))).then(() => clients.claim())));
 addEventListener('fetch', e => { const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return;
