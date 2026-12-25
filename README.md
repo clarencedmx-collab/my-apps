@@ -1,1 +1,19 @@
 # my-apps
+
+Small web apps that run in the browser on phone, tablet and laptop. Nothing to install.
+
+| App | What it does | Folder |
+|---|---|---|
+| Siar | Live TV, world radio and public-domain films | [`siar`](siar) |
+| Photo combiner | Joins 2 to 12 photos as a collage or a movie poster | [`photo-combiner`](photo-combiner) |
+
+## Add an app to your home screen
+
+- iPhone or iPad: open the app in Safari, tap Share, then Add to Home Screen.
+- Android: open the app in Chrome, tap the menu, then Install app or Add to Home screen.
+
+## Sources and licences
+
+Siar stores no video. TV links come from [iptv-org](https://github.com/iptv-org/iptv), radio from [Radio Browser](https://www.radio-browser.info) and films from the [Internet Archive](https://archive.org). Playback uses [hls.js](https://github.com/video-dev/hls.js), licensed under Apache 2.0 (see `siar/hls-LICENSE.txt`). For personal use.
+
+This repository is public. Do not add passwords, tokens or work files.

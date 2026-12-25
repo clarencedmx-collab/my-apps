@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Siar</title>
+<meta name="description" content="Live TV, world radio and classic films in one app.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0c2a2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Siar">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-logo"/></svg><h1>Siar</h1></div>
+  <form id="find" role="search"><input id="q" type="search" placeholder="Search channels" aria-label="Search" autocomplete="off" enterkeyhint="search"></form>
+  <button id="b-more" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24"><use href="#i-more"/></svg></button>
+</header>
+<div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+<main id="main">
+  <section id="stage" hidden aria-label="Video player">
+    <div id="screen"><video id="video" playsinline webkit-playsinline preload="auto"></video></div>
+    <div id="notice" role="status" hidden><p id="n-text"></p><div class="row"><button id="n-retry">Try again</button><button id="n-next" class="hot">Next channel</button></div></div>
+    <div id="wait" hidden><span></span></div>
+    <button id="tap" hidden aria-label="Play"><svg viewBox="0 0 24 24"><use href="#i-play"/></svg></button>
+    <div id="ctl">
+      <div class="top"><div class="name"><b id="v-name"></b><span id="v-sub"></span></div><button id="v-fav" class="icon" aria-label="Save"><svg viewBox="0 0 24 24"><use href="#i-heart"/></svg></button><button id="v-close" class="icon" aria-label="Close player"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
+      <div class="bottom">
+        <div id="seek" hidden><span id="t-now">0:00</span><input id="t-bar" type="range" min="0" max="1000" value="0" aria-label="Position"><span id="t-all">0:00</span></div>
+        <div class="row">
+          <button id="v-prev" class="icon" aria-label="Previous"><svg viewBox="0 0 24 24"><use href="#i-prev"/></svg></button>
+          <button id="v-play" class="icon" aria-label="Pause"><svg viewBox="0 0 24 24"><use href="#i-pause"/></svg></button>
+          <button id="v-next" class="icon" aria-label="Next"><svg viewBox="0 0 24 24"><use href="#i-next"/></svg></button>
+          <button id="v-mute" class="icon" aria-label="Mute"><svg viewBox="0 0 24 24"><use href="#i-vol"/></svg></button>
+          <span class="gap"></span>
+          <button id="v-fit" aria-label="Change screen fit">Fit</button>
+          <button id="v-air" class="icon" aria-label="AirPlay" hidden><svg viewBox="0 0 24 24"><use href="#i-air"/></svg></button>
+          <button id="v-pip" class="icon" aria-label="Small window" hidden><svg viewBox="0 0 24 24"><use href="#i-pip"/></svg></button>
+          <button id="v-full" class="icon" aria-label="Full screen"><svg viewBox="0 0 24 24"><use href="#i-full"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="browse">
+    <div id="filters"></div>
+    <div id="chips" class="chips"></div>
+    <p id="info" role="status"></p>
+    <div id="list"></div>
+    <div id="more"></div>
+  </section>
+</main>
+
+<div id="mini" hidden aria-label="Radio player">
+  <span class="logo" id="m-logo"></span>
+  <div class="name"><b id="m-name"></b><span id="m-sub"></span></div>
+  <button id="m-fav" class="icon" aria-label="Save"><svg viewBox="0 0 24 24"><use href="#i-heart"/></svg></button>
+  <button id="m-play" class="icon hot" aria-label="Pause"><svg viewBox="0 0 24 24"><use href="#i-pause"/></svg></button>
+  <button id="m-next" class="icon" aria-label="Next station"><svg viewBox="0 0 24 24"><use href="#i-next"/></svg></button>
+  <button id="m-close" class="icon" aria-label="Stop radio"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
+</div>
+<audio id="audio" preload="none"></audio>
+
+<nav aria-label="Sections">
+  <button data-tab="tv"><svg viewBox="0 0 24 24"><use href="#i-tv"/></svg>TV</button>
+  <button data-tab="radio"><svg viewBox="0 0 24 24"><use href="#i-radio"/></svg>Radio</button>
+  <button data-tab="film"><svg viewBox="0 0 24 24"><use href="#i-film"/></svg>Movies</button>
+  <button data-tab="saved"><svg viewBox="0 0 24 24"><use href="#i-heart"/></svg>Saved</button>
+</nav>
+
+<dialog id="sheet" aria-labelledby="s-title">
+  <h2 id="s-title">Settings</h2>
+  <label>Sleep timer<select id="s-sleep"><option value="0">Off</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="90">1 hour 30 minutes</option></select></label>
+  <label>Save mobile data<input id="s-data" type="checkbox"></label>
+  <p>Uses lower picture quality where the channel offers it.</p>
+  <label>Show channels that may not play<input id="s-all" type="checkbox"></label>
+  <p>Includes channels that failed here before, or that normally need their own app.</p>
+  <h3>Add to your home screen</h3>
+  <p>iPhone or iPad: open this page in Safari, tap Share, then Add to Home Screen. Android: open it in Chrome, tap the menu, then Install app or Add to Home screen.</p>
+  <h3>Where the content comes from</h3>
+  <p>TV links come from the iptv-org community list, radio from Radio Browser and films from the Internet Archive. This app stores no video. For personal use.</p>
+  <button id="s-close" class="hot">Done</button>
+</dialog>
+
+<svg hidden>
+<symbol id="i-logo" viewBox="0 0 48 48"><rect x="5" y="15" width="38" height="27" rx="6" fill="#f4f0df"/><path d="M15 6l9 9 9-9" fill="none" stroke="#f4f0df" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 20h5.6v17H10z" fill="#f2c335"/><path d="M15.6 20h5.6v17h-5.6z" fill="#38b3ae"/><path d="M21.200 20h5.600v17h-5.600z" fill="#4fae5b"/><path d="M26.800 20h5.600v17h-5.600z" fill="#c2529a"/><path d="M32.400 20H38v17h-5.600z" fill="#ff6f55"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.500v15l13-7.500z" fill="currentColor"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5v14l10-7zM16 5h3v14h-3z" fill="currentColor"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 5v14L9 12zM5 5h3v14H5z" fill="currentColor"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" class="ln"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" class="ln"/><circle cx="16" cy="7" r="2.600" class="ln"/><circle cx="8" cy="17" r="2.600" class="ln"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9.300A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.300C20 15 12 20 12 20z" class="ln"/></symbol>
+<symbol id="i-tv" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2.500" class="ln"/><path d="M8 3l4 4 4-4" class="ln"/></symbol>
+<symbol id="i-radio" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="2.500" class="ln"/><path d="M6 9l11-5M14 13h4M14 16.500h4" class="ln"/><circle cx="8.500" cy="14.500" r="2.500" class="ln"/></symbol>
+<symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.500" class="ln"/><path d="M8 5v14M16 5v14M3 12h18M3 8.500h5M3 15.500h5M16 8.500h5M16 15.500h5" class="ln"/></symbol>
+<symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/><path d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" class="ln"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/><path d="M16 9.500l5 5M21 9.500l-5 5" class="ln"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" class="ln"/></symbol>
+<symbol id="i-pip" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" class="ln"/><rect x="12" y="11.500" width="6.500" height="5" fill="currentColor"/></symbol>
+<symbol id="i-air" viewBox="0 0 24 24"><path d="M6.500 16H4V5h16v11h-2.500" class="ln"/><path d="M12 14l5 6H7z" fill="currentColor"/></symbol>
+</svg>
+<script src="hls.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
