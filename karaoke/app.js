@@ -1,6 +1,6 @@
 'use strict';
 /* Jom Karaoke: songs play in YouTube's own embedded player; titles come from YouTube's oEmbed service. */
-const $ = i => document.getElementById(i), KEY = 'jom-karaoke-1', TKEY = 'jom-karaoke-titles-1', DAY = 864e5;
+const $ = i => document.getElementById(i), KEY = 'jom-karaoke-2', TKEY = 'jom-karaoke-titles-1', DAY = 864e5;
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e };
 const icon = n => { const N = 'http://www.w3.org/2000/svg', s = document.createElementNS(N, 'svg'), u = document.createElementNS(N, 'use'); s.setAttribute('viewBox', '0 0 24 24'); u.setAttribute('href', '#i-' + n); s.append(u); return s };
 const S = { queue: [], saved: [], mine: [], lists: {}, bad: {} }; let T = {};
@@ -24,16 +24,20 @@ const name = id => T[id] ? T[id][0] : 'Loading song name', chan = id => T[id] ? 
 let ytReady; const yt = new Promise((ok, no) => { ytReady = ok; setTimeout(() => window.YT && YT.Player || no(new Error('yt')), 20000) }); yt.catch(() => {});
 window.onYouTubeIframeAPIReady = () => ytReady();
 { const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.append(s) }
-let helper, chain = Promise.resolve();
-/* a second player that only reads which songs are in a playlist; it never plays */
+/* Reads which songs are in a playlist. Each playlist gets its own small player that never plays, so lists cannot mix. */
+let busyN = 0; const waiting = [], reading = {};
+const slot = () => new Promise(ok => { if (busyN < 3) { busyN++; ok() } else waiting.push(ok) }), free = () => { const w = waiting.shift(); if (w) w(); else busyN-- };
 function readList(list) {
   const c = S.lists[list]; if (c && Date.now() - c.t < 5 * DAY) return Promise.resolve(c.v);
-  const job = chain.then(async () => {
-    await yt; if (!helper) helper = await new Promise(ok => { const p = new YT.Player('helper', { width: 200, height: 200, events: { onReady: () => ok(p), onStateChange: e => helper && helper.done && e.data === 5 && helper.done(), onError: () => helper && helper.done && helper.done() } }) });
-    const before = (helper.getPlaylist && helper.getPlaylist() || []).join();
-    const v = await new Promise(ok => { let n = 0; const end = r => { helper.done = null; clearInterval(iv); ok(r) }, look = last => { const p = helper.getPlaylist && helper.getPlaylist(); if (p && p.length && (p.join() !== before || last)) end(p.slice()) }; helper.done = () => setTimeout(() => helper.done && look(true), 150); const iv = setInterval(() => { look(false); if (++n > 24) end(null) }, 500); helper.cuePlaylist({ listType: 'playlist', list }) });
-    if (v) { S.lists[list] = { t: Date.now(), v }; keep(); return v } return c ? c.v : [];
-  }); chain = job.catch(() => {}); return job;
+  return reading[list] ||= (async () => {
+    await slot(); let p; const d = el('div'); $('helper-box').append(d);
+    try {
+      await yt; p = new YT.Player(d, { width: 200, height: 200, playerVars: { listType: 'playlist', list, origin: location.origin }, events: {} });
+      let last = '', same = 0, v = null;
+      for (let n = 0; n < 30; n++) { await new Promise(r => setTimeout(r, 400)); const g = p.getPlaylist && p.getPlaylist(), k = g ? g.join() : ''; if (k && k === last) { if (++same > 1) { v = g.slice(); break } } else same = 0; last = k }
+      if (v) { S.lists[list] = { t: Date.now(), v }; keep(); return v } return c ? c.v : [];
+    } catch { return c ? c.v : [] } finally { try { p && p.destroy() } catch {} $('helper-box').replaceChildren(...[...$('helper-box').children].filter(x => x !== d)); delete reading[list]; free() }
+  })();
 }
 async function title(id) {
   if (T[id] || S.bad[id]) return; const w = 'https://www.youtube.com/watch?v=' + id;
@@ -44,7 +48,7 @@ async function pool(ids, n, f, each) { let i = 0, d = 0; await Promise.all(Array
 const ready = {}; /* theme id -> song ids */
 async function open(th, say) {
   if (ready[th.id]) return ready[th.id]; let ids = [...(th.videos || [])], miss = 0;
-  for (const l of th.lists || []) { const v = await readList(l); if (!v.length) miss++; ids.push(...v) }
+  for (const v of await Promise.all((th.lists || []).map(readList))) { if (!v.length) miss++; ids.push(...v) }
   ids = [...new Set(ids)].filter(x => !S.bad[x]); if (!ids.length) throw new Error('empty');
   await pool(ids, 10, title, n => say && say(n, ids.length)); keep();
   const ok = ids.filter(x => !S.bad[x]), sing = ok.filter(x => !T[x] || T[x][2]); let out = th.any || sing.length < 5 ? ok : sing;
