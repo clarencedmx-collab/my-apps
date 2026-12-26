@@ -1,0 +1,126 @@
+import { KINDS, write, spoken, price } from './script.js';
+import { TUNES, mix, mouth, trim, RATE } from './sound.js';
+import { W, H, LOOKS, draw, sticker, plain, sample } from './draw.js';
+import { PEOPLE, person } from './people.js';
+const $ = q => document.querySelector(q), make = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e };
+const KEY = 'alanx-promo-1', SPEAK = { F1: 'Woman 1', F2: 'Woman 2', F3: 'Woman 3', F4: 'Woman 4', F5: 'Woman 5', M1: 'Man 1', M2: 'Man 2', M3: 'Man 3', M4: 'Man 4', M5: 'Man 5' }, VO = { ai: 'AI voice', rec: 'My recording', off: 'No voice' };
+const st = { kind: 'shoes', name: '', price: '', offer: '', good: {}, mine: [], idea: 0, who: 'maya', look: 'emas', secs: 12, lang: 'ms', voice: 'ai', speaker: 'F1', tune: 'ceria', vol: 65, fx: true, label: true, edits: {} };
+try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) for (const k in st) if (typeof o[k] === typeof st[k]) st[k] = o[k]; if (!KINDS[st.kind]) st.kind = 'shoes'; if (!LOOKS[st.look]) st.look = 'emas'; if (st.who === 'own' || !(PEOPLE[st.who] || st.who === 'none')) st.who = 'maya'; if (!TUNES[st.tune] && st.tune !== 'none') st.tune = 'ceria' } catch {}
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(st)) } catch {} };
+const photos = [], demo = sample(); let ownPic = null, ownSong = null, recording = null, voiceOn = false, busy = false, stopMake = false;
+/* background worker */
+let wk, ids = 0; const wait = new Map();
+function ask(job, a, say, move = []) { if (!wk) { wk = new Worker('ai.js?v=1', { type: 'module' }); wk.onmessage = ({ data: d }) => { const w = wait.get(d.id); if (!w) return; if (d.say) return w.say && w.say(d.say); wait.delete(d.id); d.ok ? w.yes(d.ok) : w.no(new Error(d.bad)) }; wk.onerror = e => { for (const w of wait.values()) w.no(new Error(e.message || 'worker')); wait.clear(); wk.terminate(); wk = null } } const id = ++ids; return new Promise((yes, no) => { wait.set(id, { yes, no, say }); wk.postMessage({ id, job, ...a }, move) }) }
+/* words */
+const goodList = () => { const g = KINDS[st.kind].good; return [...(st.good[st.kind] || []).map(i => g[i]).filter(Boolean), ...st.mine] };
+const ekey = () => [st.lang, st.kind, st.idea, st.secs, st.name, st.price, st.offer, JSON.stringify(goodList())].join('|');
+function lines() { const L = write({ ...st, good: goodList() }), e = st.edits[ekey()]; if (e) e.forEach((x, i) => { if (x && L[i]) Object.assign(L[i], x) }); return L }
+/* timing: each scene is long enough for its words */
+function plan(L, vs, recLen) {
+  const base = { hook: 2.3, good: 1.5, end: 2.7 }, need = L.map((l, i) => Math.max(base[l.at], vs && vs[i] ? vs[i].pcm.length / vs[i].rate + (l.at === 'end' ? .75 : .32) : 0));
+  if (recLen) { const n = L.map(l => l.say.length + 6), s = n.reduce((a, b) => a + b); L.forEach((l, i) => need[i] = Math.max(1, recLen * n[i] / s)) }
+  let sum = need.reduce((a, b) => a + b); const extra = Math.max(0, st.secs - sum), w = L.map(l => l.at === 'end' ? 1.6 : 1), ws = w.reduce((a, b) => a + b); let t = 0;
+  const scenes = L.map((l, i) => { const s = { ...l, start: t }; t += need[i] + extra * w[i] / ws; return s }); return { scenes, len: t };
+}
+const base = () => ({ look: st.look, photos: photos.length ? photos.map(p => p.cut && p.sticker || p.card) : [demo], who: st.who === 'own' && !ownPic ? 'none' : st.who, own: ownPic, lang: st.lang, label: st.label });
+/* voice, one line at a time, remembered until the words change */
+const said = new Map();
+async function voices(L, say) { const o = []; for (let i = 0; i < L.length; i++) { const text = spoken(L[i].say, st.lang), k = [st.speaker, st.lang, text].join('|'); if (!text.trim()) { o.push(null); continue } if (!said.has(k)) { say && say(i, L.length); const r = await ask('speak', { text, lang: st.lang, who: st.speaker }); said.set(k, { pcm: trim(r.pcm, r.rate), rate: r.rate }); while (said.size > 60) said.delete(said.keys().next().value) } o.push(said.get(k)) } return o }
+async function build(say, needVoice) {
+  const L = lines(); let vs = null, V = [], p;
+  if (st.voice === 'ai' && (needVoice || voiceOn)) { vs = await voices(L, say); p = plan(L, vs); V = vs.map((v, i) => v && { ...v, at: p.scenes[i].start + .12 }).filter(Boolean) }
+  else if (st.voice === 'rec' && recording) { p = plan(L, null, recording.pcm.length / recording.rate + .8); V = [{ ...recording, at: .15 }] } else p = plan(L);
+  if (p.len > 15.05) throw Object.assign(new Error('long'), { len: p.len });
+  const audio = await mix({ len: p.len, tune: st.tune, own: st.tune === 'own' ? ownSong : null, volume: st.vol / 100 * (V.length ? 1 : 1.9), voices: V, cuts: p.scenes.map(s => s.start), effects: st.fx });
+  return { S: { ...base(), scenes: p.scenes, mouth: V.length ? mouth(V, p.len) : null }, len: p.len, audio };
+}
+/* preview */
+const view = $('#view'), vg = view.getContext('2d'); let ac, playing = null, still = 1.6; const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+function paint(S, t) { vg.setTransform(view.width / W, 0, 0, view.height / H, 0, 0); draw(vg, S, t) }
+function idle() { if (playing) return; const p = plan(lines()); paint({ ...base(), scenes: p.scenes }, Math.min(still, p.len - .1)); $('#time').textContent = '' }
+function tick() { if (!playing) return; const t = ac.currentTime - playing.at; if (t >= playing.len) return halt(); paint(playing.S, Math.max(0, t)); $('#time').textContent = `${Math.max(0, t).toFixed(1)} s`; playing.raf = requestAnimationFrame(tick) }
+function halt() { if (!playing) return; try { playing.src.stop() } catch {} cancelAnimationFrame(playing.raf); playing = null; $('#play').textContent = 'Play preview'; idle() }
+function wake() { try { navigator.audioSession.type = 'playback' } catch {} ac ||= new AudioContext(); if (ac.state !== 'running') ac.resume() }
+const note = (t, bad) => { $('#note').textContent = t; $('#note').classList.toggle('warn', !!bad) };
+const why = e => e.message === 'long' ? `The words take ${e.len.toFixed(1)} seconds and the limit is 15. Shorten them in step 5 or remove a selling point.` : e.message === 'download' || /fetch|network/i.test(e.message) ? 'The voice download stopped. Check the internet, then try again.' : /memory|alloc|abort|RangeError/i.test(e.message) ? 'This device ran out of memory. Close other tabs, or use My recording or a laptop.' : `That did not work (${e.message}). Try again.`;
+$('#play').onclick = async () => { if (playing) return halt(); if (busy) return; wake(); const b = $('#play'); b.disabled = true; b.textContent = 'Getting ready…'; note('');
+  try { const r = await build((i, n) => b.textContent = `Making voice ${i + 1} of ${n}…`); const src = ac.createBufferSource(); src.buffer = r.audio; src.connect(ac.destination); const at = ac.currentTime + .08; src.start(at); playing = { ...r, src, at }; b.textContent = 'Stop'; note(st.voice === 'ai' && !voiceOn ? 'Music only for now. Download the voice in step 4 to hear it speak.' : ''); tick() } catch (e) { b.textContent = 'Play preview'; note(why(e), 1) } b.disabled = false };
+/* choices */
+const changed = () => { keep(); halt(); idle(); $('#make').textContent = 'Make video' };
+function seg(id, o, get, set) { const box = $(id); box.replaceChildren(...Object.entries(o).map(([v, n]) => { const on = String(get()) === v; return make('button', { type: 'button', textContent: n, role: 'radio', ariaChecked: String(on), tabIndex: on ? 0 : -1, onclick: () => { set(v); seg(id, o, get, set); changed() }, onkeydown: e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const k = Object.keys(o), i = (k.indexOf(v) + d + k.length) % k.length; box.children[i].click(); box.children[i].focus() } }) })) }
+const segs = () => { seg('#look', Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v.name])), () => st.look, v => st.look = v); seg('#secs', { 8: '8 seconds', 12: '12 seconds', 15: '15 seconds' }, () => st.secs, v => { st.secs = +v; showGood(); showLines() }); seg('#lang', { ms: 'Malay', en: 'English' }, () => st.lang, v => { st.lang = v; showGood(); showLines(); showVoice() }); seg('#voice', VO, () => st.voice, v => { st.voice = v; showVoice() }) };
+function showGood() {
+  const g = KINDS[st.kind].good, on = st.good[st.kind] ||= [], i = st.lang === 'ms' ? 0 : 1, max = st.secs === 8 ? 2 : 3, B = $('#good');
+  B.replaceChildren(...g.map((x, k) => make('button', { type: 'button', textContent: x[i], ariaPressed: String(on.includes(k)), onclick: () => { const a = st.good[st.kind]; a.includes(k) ? a.splice(a.indexOf(k), 1) : a.push(k); showGood(); showLines(); changed() } })), ...st.mine.map((x, k) => make('button', { type: 'button', textContent: `${x} ✕`, ariaLabel: `Remove ${x}`, ariaPressed: 'true', onclick: () => { st.mine.splice(k, 1); showGood(); showLines(); changed() } })));
+  const n = goodList().length; $('#goodhint').textContent = n > max ? `This length shows the first ${max}. Tap to remove some.` : `Choose up to ${max}, and only what is true for this product.`;
+}
+$('#ownadd').onclick = () => { const v = $('#own').value.trim(); if (!v) return $('#own').focus(); st.mine.push(v); const max = st.secs === 8 ? 2 : 3, a = st.good[st.kind]; while (a.length && a.length + st.mine.length > max) a.pop(); $('#own').value = ''; showGood(); showLines(); changed() }; $('#own').onkeydown = e => { if (e.key === 'Enter') $('#ownadd').click() };
+function showLines() {
+  const L = lines(), k = ekey(), P = { hook: 'Opening', good: 'Selling point', end: 'Ending' }; $('#reset').hidden = !st.edits[k];
+  $('#lines').replaceChildren(...L.map((l, i) => { const f = (key, t) => make('label', { textContent: t }, make('textarea', { rows: key === 'say' ? 3 : 2, value: l[key], maxLength: key === 'show' ? 48 : 110, oninput: e => { const K = ekey(); st.edits[K] ||= []; st.edits[K][i] = { ...st.edits[K][i], [key]: e.target.value.replace(/\n/g, ' ') }; const z = Object.keys(st.edits); while (z.length > 30) delete st.edits[z.shift()]; $('#reset').hidden = false; still = plan(lines()).scenes[i].start + 1.1; changed() } })); return make('div', { className: 'ln' }, f('show', `${P[l.at]}: on screen`), f('say', 'Spoken')) }));
+}
+$('#idea').onclick = () => { st.idea = (st.idea + 1) % KINDS[st.kind].hooks.length; still = 1.6; showLines(); changed() }; $('#reset').onclick = () => { delete st.edits[ekey()]; showLines(); changed() };
+/* presenter */
+function showWho() {
+  const face = f => { const c = make('canvas', { width: 220, height: 184 }), g = c.getContext('2d'); f(g); return c };
+  const O = [...Object.entries(PEOPLE).map(([k, p]) => [k, p.name, g => { g.translate(110, 165); g.scale(.44, .44); person(g, k, .5, .5, false) }]), ['own', 'My picture', g => { if (ownPic) { const s = 190 / ownPic.w; g.drawImage(ownPic.c, 15, 14, 190, ownPic.h * s) } else { g.fillStyle = '#f0b73a'; g.fillRect(102, 62, 16, 70); g.fillRect(75, 89, 70, 16) } }], ['none', 'Nobody', g => { g.strokeStyle = '#bfa58f'; g.lineWidth = 12; g.beginPath(); g.arc(110, 97, 38, 0, 7); g.moveTo(83, 124); g.lineTo(137, 70); g.stroke() }]];
+  $('#who').replaceChildren(...O.map(([k, n, f]) => make('button', { type: 'button', role: 'radio', ariaChecked: String(st.who === k), onclick: () => { if (k === 'own' && (!ownPic || st.who === 'own')) return $('#ownpic').click(); st.who = k; showWho(); changed() } }, face(f), make('span', { textContent: n }))));
+}
+async function bitmap(file) { const b = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = Math.min(1, 1200 / Math.max(b.width, b.height)); if (k === 1) return b; const c = make('canvas', { width: b.width * k | 0, height: b.height * k | 0 }); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return createImageBitmap(c) }
+const cutOut = async b => createImageBitmap((await ask('cut', { bitmap: await createImageBitmap(b) })).blob);
+$('#ownpic').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; note('Cutting out the person…'); try { const b = await bitmap(f); try { ownPic = plain(await cutOut(b)) } catch { ownPic = plain(b) } st.who = 'own'; note('') } catch { note('That picture could not be opened. Try a JPG or PNG.', 1) } showWho(); changed() };
+/* photos */
+function showPhotos() { $('#photos').replaceChildren(...photos.map((p, i) => { const src = p.cut && p.sticker || p.card, c = make('canvas', { width: 168, height: 168 }), k = Math.min(160 / src.w, 160 / src.h); c.getContext('2d').drawImage(src.c, 84 - src.w * k / 2, 84 - src.h * k / 2, src.w * k, src.h * k); const mid = p.work ? make('p', { textContent: 'Cutting out the product…' }) : p.fail ? make('p', { textContent: 'Shown as a full photo. A plain background cuts out better.' }) : make('label', { className: 'tick' }, make('input', { type: 'checkbox', checked: p.cut, onchange: e => { p.cut = e.target.checked; showPhotos(); changed() } }), 'Cut out background'); return make('div', { className: 'ph' }, c, mid, make('button', { type: 'button', className: 'quiet', textContent: 'Remove', ariaLabel: `Remove photo ${i + 1}`, onclick: () => { photos.splice(photos.indexOf(p), 1); showPhotos(); changed() } })) })); $('.drop').hidden = photos.length >= 5 }
+$('#add').onchange = async e => { const F = [...e.target.files]; e.target.value = ''; note(''); const room = 5 - photos.length; if (F.length > room) note('Only 5 photos fit, so the extra ones were left out.', 1);
+  await Promise.all(F.slice(0, room).map(async f => { let b; try { b = await bitmap(f) } catch { return note(`${f.name} could not be opened. Try a JPG or PNG.`, 1) } const p = { card: plain(b, true), cut: true, work: true }; photos.push(p); showPhotos(); changed(); try { p.sticker = sticker(await cutOut(b)) } catch { p.fail = true; p.cut = false } p.work = false; showPhotos(); changed() })) };
+/* AI voice */
+const HUB = 'https://huggingface.co/Supertone/supertonic-3/resolve/724fb5abbf5502583fb520898d45929e62f02c0b/onnx/vocoder.onnx';
+function showVoice() { $('#aibox').hidden = st.voice !== 'ai'; $('#recbox').hidden = st.voice !== 'rec'; $('#getbox').hidden = voiceOn; $('#gotbox').hidden = !voiceOn; $('#accent').textContent = st.lang === 'ms' ? 'There is no free Malay voice that allows adverts, so this one reads Malay with an Indonesian accent. If a word sounds wrong, change its spelling under Spoken in step 5.' : '' }
+const got = (b, k = '') => x => { b.textContent = x.making ? k || 'Making the voice…' : x.got ? `Downloading ${x.got} of ${x.of} MB` : b.textContent };
+const testLine = () => st.lang === 'ms' ? 'Hai! Jom tengok kasut ini.' : 'Hi! Come and look at these shoes.';
+$('#get').onclick = async () => { const b = $('#get'); b.disabled = true; b.textContent = 'Starting…'; wake(); try { try { navigator.storage.persist() } catch {} const r = await ask('speak', { text: testLine(), lang: st.lang, who: st.speaker }, got(b)); voiceOn = true; sound(r) ; note('') } catch (e) { note(why(e), 1); b.scrollIntoView({ block: 'center' }) } b.disabled = false; b.textContent = 'Download the voice'; showVoice() };
+function sound(r) { wake(); const b = ac.createBuffer(1, r.pcm.length, r.rate), s = ac.createBufferSource(); b.copyToChannel(r.pcm, 0); s.buffer = b; s.connect(ac.destination); s.start() }
+$('#hear').onclick = async () => { wake(); const b = $('#hear'); b.disabled = true; try { sound(await ask('speak', { text: testLine(), lang: st.lang, who: st.speaker }, got(b))) } catch (e) { note(why(e), 1) } b.disabled = false; b.textContent = 'Listen' };
+/* own recording */
+let mr; $('#rec').onclick = async () => { if (mr) return mr.stop(); halt(); wake(); const say = $('#recnote'); try { const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }), L = []; mr = new MediaRecorder(s); const t0 = Date.now(), iv = setInterval(() => { const t = (Date.now() - t0) / 1000; say.textContent = `Recording ${t.toFixed(0)} s. Keep it under 14 seconds.`; if (t >= 14) mr && mr.stop() }, 200); mr.ondataavailable = e => L.push(e.data); mr.onstop = async () => { clearInterval(iv); s.getTracks().forEach(x => x.stop()); const type = mr.mimeType; mr = null; $('#rec').textContent = 'Record again'; try { const d = await ac.decodeAudioData(await new Blob(L, { type }).arrayBuffer()); recording = { pcm: trim(d.getChannelData(0).slice(), d.sampleRate), rate: d.sampleRate }; say.textContent = `Recorded ${(recording.pcm.length / recording.rate).toFixed(1)} seconds.`; $('#rechear').hidden = false; changed() } catch { say.textContent = 'That recording could not be read. Record again.' } }; mr.start(); $('#rec').textContent = 'Stop recording' } catch { mr = null; say.textContent = 'The microphone is blocked. Allow it for this site in the browser settings, then try again.' } }; $('#rechear').onclick = () => sound(recording);
+/* music */
+const tunes = () => { $('#tune').replaceChildren(...Object.entries(TUNES).map(([k, v]) => new Option(v[0], k)), new Option(ownSong ? 'My music (chosen)' : 'My own music file', 'own'), new Option('No music', 'none')); $('#tune').value = st.tune };
+$('#tune').onchange = e => { if (e.target.value === 'own') { if (!ownSong) e.target.value = st.tune; return $('#ownsong').click() } st.tune = e.target.value; changed() };
+$('#ownsong').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; wake(); try { ownSong = await ac.decodeAudioData(await f.arrayBuffer()); st.tune = 'own'; note('Use only music you may use in adverts. TikTok can mute other songs.') } catch { note('That music file could not be read. Try an MP3.', 1) } tunes(); changed() };
+/* make the file */
+let film = null, name = ''; const prog = v => { $('#prog').hidden = v == null; $('#prog div').style.width = `${(v || 0) * 100}%` };
+async function encode(r, say) {
+  const M = await import('./vendor/mediabunny.min.mjs'), q = 8e6; let vc = await M.canEncodeVideo('avc', { width: W, height: H, bitrate: q }) ? 'avc' : await M.canEncodeVideo('vp9', { width: W, height: H, bitrate: q }) ? 'vp9' : null; if (!vc) throw new Error('this browser cannot save videos. Use the newest Safari or Chrome');
+  if (!await M.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: RATE, bitrate: 160000 })) (await import('./vendor/mediabunny-aac-encoder.min.mjs')).registerAacEncoder();
+  const c = make('canvas', { width: W, height: H }), g = c.getContext('2d', { alpha: false }), out = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() }), v = new M.CanvasSource(c, { codec: vc, bitrate: q, keyFrameInterval: 1 }), a = new M.AudioBufferSource({ codec: 'aac', bitrate: 160000 });
+  out.addVideoTrack(v, { frameRate: 30 }); out.addAudioTrack(a); await out.start(); await a.add(r.audio); a.close(); const n = Math.round(r.len * 30); let last = performance.now();
+  for (let i = 0; i < n; i++) { if (stopMake) { await out.cancel(); throw new Error('stopped') } draw(g, r.S, i / 30); await v.add(i / 30, 1 / 30); say(i / n); if (performance.now() - last > 60) { await new Promise(z => setTimeout(z)); last = performance.now() } }
+  v.close(); await out.finalize(); return { blob: new Blob([out.target.buffer], { type: 'video/mp4' }), vc };
+}
+$('#make').onclick = async () => {
+  const b = $('#make'); if (busy) { stopMake = true; b.textContent = 'Stopping…'; return } note('');
+  const go = (sel, t) => { note(t, 1); $(sel).scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' }); b.textContent = t; setTimeout(() => { if (!busy) b.textContent = 'Make video' }, 3500) };
+  if (!photos.length) return go('.drop', 'Add a product photo first'); if (!goodList().length) return go('#good', 'Choose a selling point first'); if (photos.some(p => p.work)) return go('#photos', 'Wait for the photos to finish'); if (st.voice === 'ai' && !voiceOn) return go('#aibox', 'Download the voice first'); if (st.voice === 'rec' && !recording) return go('#recbox', 'Record your voice first');
+  halt(); wake(); busy = true; stopMake = false; $('#form').inert = true; $('#play').disabled = true; let lock; try { lock = await navigator.wakeLock.request('screen') } catch {}
+  try { prog(0); b.textContent = 'Getting ready…'; const r = await build((i, n) => { b.textContent = `Making voice ${i + 1} of ${n}…`; prog(i / n * .3) }, true), f = await encode(r, x => { prog(.3 + x * .7); b.textContent = `Making video ${Math.round(x * 100)}%. Tap to stop` });
+    film = f.blob; name = `${(st.name || KINDS[st.kind].en).replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'Promo'} ${st.lang === 'ms' ? 'Malay' : 'English'}.mp4`; const v = $('#film'); if (v.src) URL.revokeObjectURL(v.src); v.src = URL.createObjectURL(film) + '#t=1.2'; v.load();
+    $('#info').textContent = `${r.len.toFixed(1)} seconds, ${(film.size / 1e6).toFixed(1)} MB${f.vc === 'vp9' ? '. TikTok may refuse this browser\'s file type, so make it in Chrome or Safari' : ''}`; const i = st.lang === 'ms' ? 0 : 1, G = r.S.scenes.filter(s => s.at === 'good').map(s => s.show); $('#cap').value = [st.name || KINDS[st.kind][i ? 'en' : 'ms'], ...G.map(x => `✅ ${x}`), price(st.price) && (i ? `Price: ${price(st.price)}` : `Harga: ${price(st.price)}`), i ? 'Tap the yellow bag. This is an affiliate advert, and I may earn a commission.' : 'Tekan beg kuning. Ini iklan affiliate dan saya mungkin dapat komisen.', i ? '#ad #tiktokshop #affiliate' : '#iklan #tiktokshop #affiliate'].filter(Boolean).join('\n');
+    $('#copy').textContent = st.lang === 'ms' ? 'Make an English copy' : 'Make a Malay copy'; $('#share').hidden = !(navigator.canShare && navigator.canShare({ files: [new File([film], name, { type: 'video/mp4' })] })); $('#done').hidden = false; $('#form').inert = false; $('#done').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); b.textContent = 'Make video again';
+  } catch (e) { b.textContent = 'Make video'; if (e.message !== 'stopped') { note(why(e), 1); $('#note').scrollIntoView({ block: 'center' }) } }
+  busy = false; $('#form').inert = false; $('#play').disabled = false; prog(null); try { lock && lock.release() } catch {}
+};
+$('#save').onclick = () => { const a = make('a', { href: URL.createObjectURL(film), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000) };
+$('#share').onclick = () => navigator.share({ files: [new File([film], name, { type: 'video/mp4' })] }).catch(() => {});
+$('#copy').onclick = () => { st.lang = st.lang === 'ms' ? 'en' : 'ms'; segs(); showGood(); showLines(); showVoice(); changed(); const own = st.mine.length || st.offer || st.voice === 'rec'; if (own) { note(`Check the ${st.lang === 'en' ? 'English' : 'Malay'} words in step 5, then press Make video.`); $('#lines').scrollIntoView({ block: 'center' }); $('#make').textContent = 'Check step 5, then make video'; if (st.voice === 'rec') { recording = null; $('#rechear').hidden = true; $('#recnote').textContent = 'Record again in the new language.' } } else $('#make').click() };
+$('#capcopy').onclick = async e => { try { await navigator.clipboard.writeText($('#cap').value) } catch { $('#cap').select(); document.execCommand('copy') } e.target.textContent = 'Copied'; setTimeout(() => e.target.textContent = 'Copy caption', 1500) };
+/* start */
+$('#kind').replaceChildren(...Object.entries(KINDS).map(([k, v]) => new Option(v.en, k))); $('#kind').value = st.kind; $('#kind').onchange = e => { st.kind = e.target.value; st.idea = 0; showGood(); showLines(); changed() };
+for (const k of ['name', 'price', 'offer']) { $('#' + k).value = st[k]; $('#' + k).oninput = e => { st[k] = e.target.value; still = k === 'name' ? 1.6 : 99; showLines(); changed() } } still = 1.6;
+$('#speaker').replaceChildren(...Object.entries(SPEAK).map(([k, v]) => new Option(v, k))); $('#speaker').value = st.speaker; $('#speaker').onchange = e => { st.speaker = e.target.value; changed() }; $('#vol').value = st.vol; $('#vol').oninput = e => { st.vol = +e.target.value; changed() };
+for (const k of ['fx', 'label']) { $('#' + k).checked = st[k]; $('#' + k).onchange = e => { st[k] = e.target.checked; changed() } }
+{ const c = $('#cloth'), g = c.getContext('2d'), Z = ['...x...', '..xox..', '.xo.ox.', 'xo.x.ox', '.xo.ox.', '..xox..', '...x...']; const f = () => { c.width = innerWidth; for (let x = 0; x < c.width; x += 40) for (let r = 0; r < 7; r++) for (let k = 0; k < 7; k++) if (Z[r][k] !== '.') { g.fillStyle = Z[r][k] === 'x' ? '#d42a1e' : '#f0b73a'; g.fillRect(x + k * 5, r * 5, 4, 4) } }; f(); addEventListener('resize', f) }
+tunes(); segs(); showGood(); showLines(); showWho(); showVoice(); idle();
+Promise.all(['800 9px SairaC', '800 9px Baloo', '400 9px Anton', '600 9px Saira'].map(f => document.fonts.load(f))).then(idle);
+(async () => { try { voiceOn = !!await (await caches.open('alanx-promo-voice-1')).match(HUB); showVoice() } catch {} })();
+/* offline copy; it also lets the voice use more of the processor, which needs one reload */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { if (!self.crossOriginIsolated && !sessionStorage.getItem('alanx-promo-once') && !photos.length && !busy) { sessionStorage.setItem('alanx-promo-once', 1); location.reload() } }).catch(() => {});

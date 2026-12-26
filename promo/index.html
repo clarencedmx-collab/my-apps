@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Alanx Promo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#000000">
+<meta name="description" content="Make short product videos from your photos"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Alanx Promo">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="stylesheet" href="style.css?v=1"></head>
+<body><canvas id="cloth" height="36" aria-hidden="true"></canvas>
+<header><h1>Alanx Promo</h1><p>Short product videos from your photos</p></header>
+<main>
+<section id="stage" aria-label="Preview"><canvas id="view" width="540" height="960" role="img" aria-label="Video preview"></canvas>
+<div id="controls"><button id="play" class="quiet">Play preview</button><span id="time"></span></div><p id="note" class="hint" role="status"></p></section>
+<div id="form">
+<section><h2>1. Product photos</h2><div id="photos"></div><label class="drop"><b>Add photos</b><span>1 to 5 clear photos of the product</span><input id="add" type="file" accept="image/*" multiple></label><p class="hint">Use photos you took, or ones the seller lets you use. The product must look the same as what buyers receive.</p></section>
+<section><h2>2. About the product</h2>
+<label for="kind">Type</label><select id="kind"></select>
+<div class="two"><div><label for="name">Name <i>optional</i></label><input id="name" maxlength="30" autocomplete="off" placeholder="Short name"></div><div><label for="price">Price in RM</label><input id="price" inputmode="decimal" maxlength="8" autocomplete="off" placeholder="49.90"></div></div>
+<label for="offer">Offer <i>optional</i></label><input id="offer" maxlength="32" autocomplete="off" placeholder="Penghantaran percuma">
+<p class="lab" id="goodlab">Selling points</p><div id="good" class="chips" role="group" aria-labelledby="goodlab"></div>
+<div class="row"><input id="own" maxlength="28" autocomplete="off" placeholder="Or type your own" aria-label="Your own selling point"><button id="ownadd" class="quiet">Add</button></div><p class="hint" id="goodhint"></p></section>
+<section><h2>3. Presenter</h2><div id="who" class="faces" role="radiogroup" aria-label="Presenter"></div><input id="ownpic" type="file" accept="image/*" hidden><p class="hint">Maya, Adam, Lina and Jo are drawn characters, so nobody's permission is needed. My picture is for an AI-made adult, or a real adult who agreed to be in your adverts.</p></section>
+<section><h2>4. Look and sound</h2>
+<p class="lab">Look</p><div id="look" class="seg" role="radiogroup" aria-label="Look"></div>
+<p class="lab">Length</p><div id="secs" class="seg" role="radiogroup" aria-label="Length"></div>
+<p class="lab">Language of the video</p><div id="lang" class="seg" role="radiogroup" aria-label="Language of the video"></div>
+<p class="lab">Voice</p><div id="voice" class="seg" role="radiogroup" aria-label="Voice"></div>
+<div id="aibox" class="box"><div id="getbox"><p>The AI voice is a one-time 398 MB download, so use Wi-Fi. It works best on a laptop or a newer phone. If this phone struggles, choose My recording.</p><button id="get">Download the voice</button></div><div id="gotbox" hidden><div class="row"><select id="speaker" aria-label="Speaker"></select><button id="hear" class="quiet">Listen</button></div><p class="hint" id="accent"></p></div></div>
+<div id="recbox" class="box" hidden><p>Read the words in step 5 aloud, in order.</p><div class="row"><button id="rec">Start recording</button><button id="rechear" class="quiet" hidden>Listen</button></div><p class="hint" id="recnote"></p></div>
+<label for="tune">Music</label><select id="tune"></select><input id="ownsong" type="file" accept="audio/*" hidden>
+<label for="vol">Music volume</label><input id="vol" type="range" min="0" max="100"><label class="tick"><input id="fx" type="checkbox"> Swoosh sounds between scenes</label></section>
+<section><h2>5. Words</h2><div class="row"><button id="idea" class="quiet">Another opening line</button><button id="reset" class="quiet" hidden>Undo my changes</button></div><div id="lines"></div><label class="tick"><input id="label" type="checkbox"> Show the AI label on the video</label><p class="hint">TikTok asks for this when a video uses AI.</p></section>
+<section id="done" hidden><h2>Your video</h2><video id="film" playsinline controls></video><p id="info"></p><div class="row"><button id="save" class="main">Save video</button><button id="share" class="quiet">Share</button></div><button id="copy" class="quiet wide"></button>
+<label for="cap">Caption</label><textarea id="cap" rows="9"></textarea><button id="capcopy" class="quiet">Copy caption</button>
+<h3>When you post it on TikTok</h3><ul><li>Add the product link, so the yellow bag shows.</li><li>Switch on the AI-generated content setting.</li><li>Check that the price is still correct.</li></ul></section>
+<details><summary>About this app</summary><p>Photos, recordings and videos stay on this device. The AI voice is <a href="https://huggingface.co/Supertone/supertonic-3">Supertonic 3 by Supertone</a>, used under the <a href="https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE">OpenRAIL-M licence</a>. Its rules apply to you too: no false claims meant to harm, no copying someone without consent, and say that the voice is AI. The music is made by this app and is free to use in your videos.</p></details>
+</div></main>
+<div id="bar"><div id="prog" hidden><div></div></div><button id="make" class="main">Make video</button></div>
+<script type="module" src="app.js?v=1"></script></body></html>
