@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fly Kenyalang</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Fly a hornbill over the Sarawak rainforest">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#12343a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kenyalang">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body class="menu">
+<canvas id="c" aria-label="Game: tap or press Space to fly"></canvas>
+
+<div id="hud">
+  <div id="score" aria-live="off">0</div>
+  <div id="wind" aria-hidden="true"><i></i></div>
+</div>
+<div id="corner">
+  <button id="snd" type="button"></button>
+  <button id="pau" type="button" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg></button>
+</div>
+
+<section id="menu">
+  <h1>Fly Kenyalang</h1>
+  <div class="low">
+    <p id="hint">Tap anywhere to fly</p>
+    <div class="pick">
+      <button id="prev" type="button" aria-label="Previous bird"><svg viewBox="0 0 24 24"><path d="M15.500 4 7 12l8.500 8 2-2.200L11.300 12l6.200-5.800z"/></svg></button>
+      <div><b id="bname"></b><span id="binfo"></span></div>
+      <button id="next" type="button" aria-label="Next bird"><svg viewBox="0 0 24 24"><path d="M8.500 4 17 12l-8.500 8-2-2.200 6.200-5.800L6.500 6.200z"/></svg></button>
+    </div>
+    <p class="tot"><span>Best <b id="mbest"></b></span><span>Figs <b id="mfigs"></b></span></p>
+  </div>
+</section>
+
+<section id="over" role="dialog" aria-labelledby="ot">
+  <div class="panel">
+    <h2 id="ot"></h2>
+    <p class="big" id="os"></p>
+    <p id="om"></p>
+    <button id="cont" class="go" type="button">Continue</button>
+    <button id="again" type="button">Play again</button>
+    <button id="home" class="plain" type="button">Change bird</button>
+  </div>
+</section>
+
+<section id="paused" role="dialog" aria-label="Paused">
+  <div class="panel">
+    <h2>Paused</h2>
+    <button id="resume" class="go" type="button">Keep flying</button>
+    <button id="quit" type="button">End game</button>
+  </div>
+</section>
+<script src="sound.js?v=1"></script>
+<script src="art.js?v=1"></script>
+<script src="game.js?v=1"></script>
+</body>
+</html>
