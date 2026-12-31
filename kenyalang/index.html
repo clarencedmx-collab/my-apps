@@ -13,10 +13,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body class="menu">
-<canvas id="c" aria-label="Game: tap or press Space to fly"></canvas>
+<canvas id="c" aria-label="Game: hold the up or down button to move"></canvas>
 
 <div id="hud">
   <div id="score" aria-live="off">0</div>
@@ -27,10 +27,16 @@
   <button id="pau" type="button" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg></button>
 </div>
 
+<div id="pad">
+  <button id="down" type="button" tabindex="-1" aria-label="Move down"><svg viewBox="0 0 24 24"><path d="M12 18.500 3.500 8h17z"/></svg></button>
+  <button id="up" type="button" tabindex="-1" aria-label="Move up"><svg viewBox="0 0 24 24"><path d="M12 5.500 20.500 16h-17z"/></svg></button>
+</div>
+
 <section id="menu">
   <h1>Fly Kenyalang</h1>
   <div class="low">
-    <p id="hint">Tap anywhere to fly</p>
+    <p id="hint">Tap anywhere to start</p>
+    <div class="speed" role="group" aria-label="Speed"><button type="button" data-s="0">Slow</button><button type="button" data-s="1">Normal</button><button type="button" data-s="2">Fast</button></div>
     <div class="pick">
       <button id="prev" type="button" aria-label="Previous bird"><svg viewBox="0 0 24 24"><path d="M15.500 4 7 12l8.500 8 2-2.200L11.300 12l6.200-5.800z"/></svg></button>
       <div><b id="bname"></b><span id="binfo"></span></div>
@@ -58,8 +64,8 @@
     <button id="quit" type="button">End game</button>
   </div>
 </section>
-<script src="sound.js?v=1"></script>
-<script src="art.js?v=1"></script>
-<script src="game.js?v=1"></script>
+<script src="sound.js?v=2"></script>
+<script src="art.js?v=2"></script>
+<script src="game.js?v=2"></script>
 </body>
 </html>

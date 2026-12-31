@@ -53,6 +53,17 @@ function drawBird(g, b, wing, blink) {
   g.restore();
 }
 
+/* A small kingfisher facing left, about 34 wide */
+function drawSmall(g, x, y, t) {
+  g.save(); g.translate(x, y); g.lineJoin = 'round';
+  const body = () => { g.beginPath(); g.ellipse(1, 1, 12, 8.500, .12, 0, TAU); g.moveTo(-1, -5); g.arc(-8, -5, 8, 0, TAU) };
+  g.fillStyle = g.strokeStyle = '#fff'; g.lineWidth = 5; body(); g.stroke();
+  g.fillStyle = '#123a8c'; g.beginPath(); g.moveTo(9, -3); g.lineTo(21, -1); g.lineTo(20, 4); g.lineTo(9, 5); g.fill();
+  g.fillStyle = '#2b2b33'; g.beginPath(); g.moveTo(-14, -8); g.lineTo(-29, -3); g.lineTo(-14, -1); g.fill(); g.fillStyle = '#e4572e'; g.beginPath(); g.moveTo(-14, -4); g.lineTo(-29, -3); g.lineTo(-14, -1); g.fill();
+  g.fillStyle = '#1e6fe0'; body(); g.fill(); g.fillStyle = '#ff8a1f'; g.beginPath(); g.ellipse(-1, 5, 10, 5, .1, 0, TAU); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-3, -2, 3.500, 2, .3, 0, TAU); g.arc(-10, -7, 3, 0, TAU); g.fill(); g.fillStyle = '#000'; g.beginPath(); g.arc(-10.700, -7, 1.700, 0, TAU); g.fill();
+  g.translate(3, -3); g.scale(1, Math.sin(t * 22)); g.fillStyle = '#123a8c'; g.beginPath(); g.moveTo(-6, 0); g.quadraticCurveTo(2, 16, 15, 19); g.quadraticCurveTo(13, 6, 8, 0); g.fill(); g.restore();
+}
 function drawFig(g, x, y, t) {
   g.save(); g.translate(x, y + Math.sin(t * 4 + x * .02) * 2.500);
   g.fillStyle = '#5b1230'; g.beginPath(); g.arc(0, 1, 10.500, 0, TAU); g.fill();

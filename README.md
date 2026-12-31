@@ -8,7 +8,7 @@ Small web apps that run in the browser on phone, tablet and laptop. Nothing to i
 | Photo combiner | Joins 2 to 12 photos as a collage or a movie poster | [`photo-combiner`](photo-combiner) |
 | Jom Karaoke | Karaoke songs by theme, with a queue and singer names | [`karaoke`](karaoke) |
 | Alanx Promo | Makes 8 to 15 second product videos from photos | [`promo`](promo) |
-| Fly Kenyalang | A tap-to-fly hornbill game | [`kenyalang`](kenyalang) |
+| Fly Kenyalang | A hornbill flying game with up and down buttons and three speeds | [`kenyalang`](kenyalang) |
 
 ## Add an app to your home screen
 
